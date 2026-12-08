@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Life Tracker</title>
+<style>
+:root{--green:#398b59;--green2:#eaf4ec;--bg:#f1f5f1;--text:#26332b;--line:#e5e9e5}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:var(--bg);font-family:Arial,sans-serif;color:var(--text)}
+.app{max-width:1100px;margin:auto}
+header,.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 3px 14px #00000008}
+header h1{margin:0;color:var(--green);font-size:25px}
+header p{color:#777;margin:8px 0 0;line-height:1.45}
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}
+button,select{font:inherit;border-radius:10px;padding:12px;border:1px solid #d9e0da;background:#fff;color:var(--text)}
+button{background:var(--green);color:#fff;border:0;font-weight:700;cursor:pointer}
+button:active{transform:scale(.98)}
+button.secondary{background:#e3eee5;color:#315d3d}
+button.danger{background:#fff0ef;color:#c64e4e;padding:6px 9px}
+select{min-width:110px}
+.nav{display:flex;gap:8px;overflow-x:auto;margin:14px 0;padding-bottom:3px}
+.nav button{white-space:nowrap;background:#e1ebe3;color:#315d3d}
+.nav button.active{background:var(--green);color:white}
+h2{font-size:18px;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:15px}
+.stat{background:var(--green2);padding:14px;border-radius:13px}
+.stat strong{display:block;font-size:25px;color:var(--green)}
+.stat span{font-size:12px;color:#68766c}
+.chart{height:180px;display:flex;align-items:flex-end;gap:4px;padding:10px 0 0;border-bottom:1px solid var(--line);overflow:hidden}
+.barbox{height:100%;flex:1;min-width:4px;display:flex;align-items:flex-end}
+.bar{width:100%;min-height:2px;border-radius:5px 5px 0 0;background:var(--green)}
+.chart-labels{display:flex;justify-content:space-between;color:#888;font-size:10px;margin-top:5px}
+.scroll{overflow-x:auto;width:100%}
+.tracker{display:grid;min-width:760px}
+.heading,.day,.habit-name{border:1px solid var(--line);min-height:39px}
+.heading{display:grid;place-items:center;text-align:center;background:#e3edf2;font-size:11px;font-weight:bold;padding:4px}
+.habit-name{display:flex;align-items:center;gap:4px;padding:4px 6px;font-size:12px}
+.habit-name input{width:100%;min-width:0;border:0;outline:0;font-size:12px;background:transparent;color:var(--text)}
+.day{display:grid;place-items:center}
+.day input{width:18px;height:18px;accent-color:var(--green);cursor:pointer}
+.weekly{display:grid;grid-template-columns:repeat(5,minmax(90px,1fr));gap:8px}
+.week-box{background:#f5f7f5;border-radius:12px;text-align:center;padding:12px 5px}
+.ring{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;margin:9px auto;background:conic-gradient(var(--green) var(--p),#e6e9e6 0)}
+.ring span{width:50px;height:50px;background:white;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:bold}
+.goal-row{display:grid;grid-template-columns:minmax(150px,1fr) 42px;gap:7px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0}
+.goal-row label{font-size:14px;display:flex;gap:9px;align-items:center}
+.goal-row input{width:19px;height:19px;accent-color:var(--green)}
+.goal-row.done label span{text-decoration:line-through;color:#89928b}
+.progress-track{height:12px;background:#e9eee9;border-radius:20px;overflow:hidden;margin:8px 0}
+.progress-fill{height:100%;background:var(--green);width:0%;transition:width .2s}
+.summary p{margin:9px 0}
+.hidden{display:none!important}
+.note{font-size:12px;color:#788078;line-height:1.5}
+#restoreFile{display:none}
+@media(max-width:600px){body{padding:10px}.stats{gap:6px}.stat{padding:11px}.stat strong{font-size:21px}.weekly{grid-template-columns:repeat(2,minmax(100px,1fr))}header h1{font-size:22px}.controls button,.controls select{font-size:13px;padding:11px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>🌱 MY LIFE TRACKER</h1>
+  <p>Track your habits. Complete your goals. Improve every day.</p>
+</header>
+
+<div class="controls">
+  <select id="monthSelect" aria-label="Month"></select>
+  <select id="yearSelect" aria-label="Year"></select>
+  <button id="addHabitBtn">+ Add Habit</button>
+  <button id="addGoalBtn">+ Add Goal</button>
+  <button id="backupBtn" class="secondary">Backup Data</button>
+  <button id="restoreBtn" class="secondary">Restore Data</button>
+  <button id="exportBtn" class="secondary">Export CSV</button>
+  <input type="file" id="restoreFile" accept=".json,application/json">
+</div>
+
+<nav class="nav">
+  <button class="active" data-tab="habitSection">Habit Tracker</button>
+  <button data-tab="todoSection">To-Do List</button>
+  <button data-tab="dashboardSection">Dashboard</button>
+</nav>
+
+<section id="habitSection">
+  <div class="card">
+    <h2>📊 DAILY COMPLETION</h2>
+    <div class="stats">
+      <div class="stat"><strong id="todayDone">0</strong><span>Completed today</span></div>
+      <div class="stat"><strong id="todayLeft">0</strong><span>Remaining today</span></div>
+      <div class="stat"><strong id="todayPercent">0%</strong><span>Today's progress</span></div>
+    </div>
+    <div class="chart" id="habitChart"></div>
+    <div class="chart-labels"><span>Day 1</span><span id="chartEndLabel">Last day</span></div>
+  </div>
+
+  <div class="card">
+    <h2>📅 MONTHLY HABIT TRACKER</h2>
+    <p class="note">Tick a box when you complete a habit. The graph and progress figures update automatically.</p>
+    <div class="scroll"><div class="tracker" id="habitTable"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>🏆 WEEKLY COMPLETION</h2>
+    <div class="weekly" id="weeklyProgress"></div>
+  </div>
+</section>
+
+<section id="todoSection" class="hidden">
+  <div class="card">
+    <h2>🎯 DAILY GOALS / TO-DO LIST</h2>
+    <div class="stats">
+      <div class="stat"><strong id="goalDone">0</strong><span>Completed</span></div>
+      <div class="stat"><strong id="goalLeft">0</strong><span>Remaining</span></div>
+      <div class="stat"><strong id="goalPercent">0%</strong><span>Completion</span></div>
+    </div>
+    <div id="goalList"></div>
+  </div>
+  <div class="card">
+    <h2>📈 MONTHLY GOAL PROGRESS</h2>
+    <div class="chart" id="goalChart"></div>
+  </div>
+</section>
+
+<section id="dashboardSection" class="hidden">
+  <div class="stats">
+    <div class="stat"><strong id="dashHabits">0%</strong><span>Habit completion</span></div>
+    <div class="stat"><strong id="dashGoals">0%</strong><span>Goal completion</span></div>
+    <div class="stat"><strong id="dashPerfect">0</strong><span>Perfect days</span></div>
+  </div>
+  <div class="card summary">
+    <h2>🌟 MONTHLY SUMMARY</h2>
+    <div id="dashSummary"></div>
+  </div>
+</section>
+<footer class="note" style="text-align:center;padding:12px">Your tracker saves automatically in this browser on this device. Use Backup Data regularly.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const defaultHabits = ["Drink 2L water","Eat healthy food","Exercise for 45 minutes","Read 10 pages","Meditate for 10 minutes","Wake up early","Sleep on time","Study for 2 hours","Avoid unnecessary scrolling","Write daily journal"];
+const defaultGoals = ["Read for 10 minutes","Write a journal","Plan tomorrow's tasks","Walk 5,000 steps","Drink 2L water","Eat healthy food","Sleep at least 7 hours","Meditate for 5 minutes","Write 3 things I am grateful for","Do something creative"];
+const STORAGE_KEY = "myLifeTrackerDataV2";
+
+function safeParse(value, fallback){try{return value ? JSON.parse(value) : fallback;}catch(e){return fallback;}}
+function oldLoad(key,fallback){return safeParse(localStorage.getItem(key),fallback);}
+let data = safeParse(localStorage.getItem(STORAGE_KEY),null);
+if(!data){
+  data = {
+    habits: oldLoad("lifeHabits",defaultHabits),
+    goals: oldLoad("lifeGoals",defaultGoals),
+    checks: oldLoad("lifeChecks",{}),
+    goalChecks: oldLoad("lifeGoalChecks",{})
+  };
+}
+data.habits = Array.isArray(data.habits) ? data.habits : defaultHabits.slice();
+data.goals = Array.isArray(data.goals) ? data.goals : defaultGoals.slice();
+data.checks = data.checks || {};
+data.goalChecks = data.goalChecks || {};
+let habits=data.habits, goals=data.goals, checks=data.checks, goalChecks=data.goalChecks;
+
+const now=new Date();
+let month=now.getMonth(), year=now.getFullYear();
+const monthSelect=$("monthSelect"), yearSelect=$("yearSelect");
+
+monthNames.forEach((name,i)=>{const o=document.createElement("option");o.value=i;o.textContent=name;monthSelect.appendChild(o);});
+for(let y=now.getFullYear()-5;y<=now.getFullYear()+5;y++){const o=document.createElement("option");o.value=y;o.textContent=y;yearSelect.appendChild(o);}
+monthSelect.value=String(month);yearSelect.value=String(year);
+
+function persist(){
+  data={habits,goals,checks,goalChecks};
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    // Keep the earlier keys too, so data remains compatible with the previous version.
+    localStorage.setItem("lifeHabits",JSON.stringify(habits));
+    localStorage.setItem("lifeGoals",JSON.stringify(goals));
+    localStorage.setItem("lifeChecks",JSON.stringify(checks));
+    localStorage.setItem("lifeGoalChecks",JSON.stringify(goalChecks));
+  }catch(err){alert("The browser could not save data. Please use Backup Data and check your browser storage settings.");}
+}
+function totalDays(){return new Date(year,month+1,0).getDate();}
+function keyFor(day,habit){return `${year}-${month+1}-${day}|${habit}`;}
+function goalKey(goal){return `${year}-${month+1}|${goal}`;}
+function isChecked(day,habit){return checks[keyFor(day,habit)]===true;}
+function percent(done,total){return total?Math.round(done/total*100):0;}
+function makeEl(tag,className,text){const e=document.createElement(tag);if(className)e.className=className;if(text!==undefined)e.textContent=text;return e;}
+
+function renderAll(){renderHabits();renderGoals();renderDashboard();}
+function renderHabits(){
+  const table=$("habitTable"), count=totalDays();table.innerHTML="";
+  table.style.gridTemplateColumns=`180px repeat(${count},minmax(24px,1fr))`;
+  table.appendChild(makeEl("div","heading","DAILY HABITS"));
+  for(let d=1;d<=count;d++){
+    const date=new Date(year,month,d);
+    const head=makeEl("div","heading",`${["S","M","T","W","T","F","S"][date.getDay()]} ${d}`);
+    head.style.background=["#f4d5d4","#f8e8ae","#d5eedc","#f8d9bf","#e5d6f1"][Math.min(4,Math.floor((d-1)/7))];
+    table.appendChild(head);
+  }
+  habits.forEach((habit,index)=>{
+    const name=makeEl("div","habit-name");
+    const input=document.createElement("input");input.type="text";input.value=habit;input.setAttribute("aria-label","Habit name");
+    input.addEventListener("change",()=>{
+      const newName=input.value.trim();
+      if(!newName){input.value=habits[index];return;}
+      if(habits.some((h,i)=>i!==index&&h.toLowerCase()===newName.toLowerCase())){alert("That habit already exists.");input.value=habits[index];return;}
+      const old=habits[index];habits[index]=newName;
+      Object.keys(checks).forEach(k=>{if(k.endsWith("|"+old)){checks[k.replace("|"+old,"|"+newName)]=checks[k];delete checks[k];}});
+      persist();renderAll();
+    });
+    const del=makeEl("button","danger","×");del.type="button";del.title="Delete habit";
+    del.addEventListener("click",()=>{if(confirm(`Delete "${habit}"?`)){habits.splice(index,1);Object.keys(checks).forEach(k=>{if(k.endsWith("|"+habit))delete checks[k];});persist();renderAll();}});
+    name.append(input,del);table.appendChild(name);
+    for(let d=1;d<=count;d++){
+      const cell=makeEl("div","day"),cb=document.createElement("input");cb.type="checkbox";cb.checked=isChecked(d,habit);cb.setAttribute("aria-label",`${habit}, day ${d}`);
+      cb.addEventListener("change",()=>{const k=keyFor(d,habit);if(cb.checked)checks[k]=true;else delete checks[k];persist();renderAll();});
+      cell.appendChild(cb);table.appendChild(cell);
+    }
+  });
+  renderHabitChart();renderWeekly();renderTodayStats();
+}
+function renderTodayStats(){
+  const d=(year===now.getFullYear()&&month===now.getMonth())?now.getDate():1;
+  const done=habits.filter(h=>isChecked(d,h)).length,total=habits.length;
+  $("todayDone").textContent=done;$("todayLeft").textContent=total-done;$("todayPercent").textContent=percent(done,total)+"%";
+}
+function renderHabitChart(){
+  const chart=$("habitChart");chart.innerHTML="";
+  for(let d=1;d<=totalDays();d++){
+    const done=habits.filter(h=>isChecked(d,h)).length,p=percent(done,habits.length);
+    const box=makeEl("div","barbox"),bar=makeEl("div","bar");
+    bar.style.height=Math.max(p,1)+"%";bar.style.background=["#e77c75","#efc75e","#54b77a","#ef9d64","#a982d1"][Math.min(4,Math.floor((d-1)/7))];
+    bar.title=`${monthNames[month]} ${d}: ${p}% (${done}/${habits.length})`;
+    box.appendChild(bar);chart.appendChild(box);
+  }
+  $("chartEndLabel").textContent="Day "+totalDays();
+}
+function renderWeekly(){
+  const box=$("weeklyProgress");box.innerHTML="";
+  for(let w=0;w<5;w++){
+    const start=w*7+1,end=Math.min(start+6,totalDays());if(start>end)continue;
+    let possible=0,done=0;
+    habits.forEach(h=>{for(let d=start;d<=end;d++){possible++;if(isChecked(d,h))done++;}});
+    const p=percent(done,possible),item=makeEl("div","week-box");
+    item.appendChild(makeEl("b","","Week "+(w+1)));
+    const ring=makeEl("div","ring");ring.style.setProperty("--p",p*3.6+"deg");ring.appendChild(makeEl("span","",p+"%"));item.appendChild(ring);
+    item.appendChild(makeEl("small","",`${done} / ${possible} completed`));box.appendChild(item);
+  }
+}
+function renderGoals(){
+  const list=$("goalList");list.innerHTML="";
+  let done=0;const total=goals.length;
+  goals.forEach((goal,index)=>{
+    const row=makeEl("div","goal-row"),label=makeEl("label","");
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=goalChecks[goalKey(goal)]===true;
+    if(cb.checked){done++;row.classList.add("done");}
+    cb.addEventListener("change",()=>{const k=goalKey(goal);if(cb.checked)goalChecks[k]=true;else delete goalChecks[k];persist();renderGoals();renderDashboard();});
+    label.append(cb,makeEl("span","",goal));
+    const del=makeEl("button","danger","×");del.type="button";del.title="Delete goal";
+    del.addEventListener("click",()=>{if(confirm(`Delete "${goal}"?`)){goals.splice(index,1);delete goalChecks[goalKey(goal)];persist();renderAll();}});
+    row.append(label,del);list.appendChild(row);
+  });
+  $("goalDone").textContent=done;$("goalLeft").textContent=total-done;$("goalPercent").textContent=percent(done,total)+"%";
+  const chart=$("goalChart");chart.innerHTML="";
+  const goalPct=percent(done,goals.length);
+  const box=makeEl("div","barbox"),bar=makeEl("div","bar");
+  bar.style.height=Math.max(goalPct,1)+"%";
+  bar.title=`Monthly goals: ${goalPct}% completed`;
+  box.appendChild(bar);chart.appendChild(box);
+}
+function renderDashboard(){
+  let total=habits.length*totalDays(),done=0,perfect=0;
+  habits.forEach(h=>{for(let d=1;d<=totalDays();d++)if(isChecked(d,h))done++;});
+  for(let d=1;d<=totalDays();d++)if(habits.length&&habits.every(h=>isChecked(d,h)))perfect++;
+  const goalDone=goals.filter(g=>goalChecks[goalKey(g)]===true).length;
+  $("dashHabits").textContent=percent(done,total)+"%";$("dashGoals").textContent=percent(goalDone,goals.length)+"%";$("dashPerfect").textContent=perfect;
+  $("dashSummary").innerHTML="";
+  [`Month: ${monthNames[month]} ${year}`,`Total habits: ${habits.length}`,`Habit checkmarks: ${done} / ${total}`,`Goals completed: ${goalDone} / ${goals.length}`,`Perfect habit days: ${perfect}`].forEach(t=>$("dashSummary").appendChild(makeEl("p","",t)));
+}
+function addHabit(){
+  const name=prompt("Enter a new habit:");
+  if(name===null)return;const clean=name.trim();if(!clean)return;
+  if(habits.some(h=>h.toLowerCase()===clean.toLowerCase())){alert("This habit already exists.");return;}
+  habits.push(clean);persist();renderAll();
+}
+function addGoal(){
+  const name=prompt("Enter a new goal:");
+  if(name===null)return;const clean=name.trim();if(!clean)return;
+  if(goals.some(g=>g.toLowerCase()===clean.toLowerCase())){alert("This goal already exists.");return;}
+  goals.push(clean);persist();renderAll();
+}
+function switchTab(id,button){
+  document.querySelectorAll("#habitSection,#todoSection,#dashboardSection").forEach(s=>s.classList.add("hidden"));
+  $(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b===button));
+}
+document.querySelectorAll(".nav button").forEach(button=>button.addEventListener("click",()=>switchTab(button.dataset.tab,button)));
+$("addHabitBtn").addEventListener("click",addHabit);
+$("addGoalBtn").addEventListener("click",addGoal);
+monthSelect.addEventListener("change",()=>{month=Number(monthSelect.value);renderAll();});
+yearSelect.addEventListener("change",()=>{year=Number(yearSelect.value);renderAll();});
+
+$("backupBtn").addEventListener("click",()=>{
+  persist();const blob=new Blob([JSON.stringify({habits,goals,checks,goalChecks},null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="my-life-tracker-backup.json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
+$("restoreBtn").addEventListener("click",()=>$("restoreFile").click());
+$("restoreFile").addEventListener("change",event=>{
+  const file=event.target.files&&event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{const restored=JSON.parse(reader.result);if(!Array.isArray(restored.habits)||!Array.isArray(restored.goals))throw new Error("Invalid backup");
+      habits=restored.habits;goals=restored.goals;checks=restored.checks||{};goalChecks=restored.goalChecks||{};persist();renderAll();alert("Backup restored successfully.");
+    }catch(e){alert("This backup file is not valid.");}
+    event.target.value="";
+  };reader.readAsText(file);
+});
+$("exportBtn").addEventListener("click",()=>{
+  const rows=[["Habit","Date","Status"]];
+  habits.forEach(h=>{for(let d=1;d<=totalDays();d++)rows.push([h,`${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`,isChecked(d,h)?"Completed":"Not completed"]);});
+  const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="habit-tracker.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
+
+renderAll();persist();
+})();
+</script>
+</body>
+</html>
