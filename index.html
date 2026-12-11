@@ -172,7 +172,6 @@ function persist(){
   data={habits,goals,checks,goalChecks};
   try{
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
-    // Keep the earlier keys too, so data remains compatible with the previous version.
     localStorage.setItem("lifeHabits",JSON.stringify(habits));
     localStorage.setItem("lifeGoals",JSON.stringify(goals));
     localStorage.setItem("lifeChecks",JSON.stringify(checks));
@@ -237,10 +236,13 @@ function renderHabitChart(){
 }
 function renderWeekly(){
   const box=$("weeklyProgress");box.innerHTML="";
+  const goalDone=goals.filter(g=>goalChecks[goalKey(g)]===true).length;
   for(let w=0;w<5;w++){
     const start=w*7+1,end=Math.min(start+6,totalDays());if(start>end)continue;
     let possible=0,done=0;
     habits.forEach(h=>{for(let d=start;d<=end;d++){possible++;if(isChecked(d,h))done++;}});
+    possible+=goals.length;
+    done+=goalDone;
     const p=percent(done,possible),item=makeEl("div","week-box");
     item.appendChild(makeEl("b","","Week "+(w+1)));
     const ring=makeEl("div","ring");ring.style.setProperty("--p",p*3.6+"deg");ring.appendChild(makeEl("span","",p+"%"));item.appendChild(ring);
@@ -254,7 +256,7 @@ function renderGoals(){
     const row=makeEl("div","goal-row"),label=makeEl("label","");
     const cb=document.createElement("input");cb.type="checkbox";cb.checked=goalChecks[goalKey(goal)]===true;
     if(cb.checked){done++;row.classList.add("done");}
-    cb.addEventListener("change",()=>{const k=goalKey(goal);if(cb.checked)goalChecks[k]=true;else delete goalChecks[k];persist();renderGoals();renderDashboard();});
+    cb.addEventListener("change",()=>{const k=goalKey(goal);if(cb.checked)goalChecks[k]=true;else delete goalChecks[k];persist();renderGoals();renderWeekly();renderDashboard();});
     label.append(cb,makeEl("span","",goal));
     const del=makeEl("button","danger","×");del.type="button";del.title="Delete goal";
     del.addEventListener("click",()=>{if(confirm(`Delete "${goal}"?`)){goals.splice(index,1);delete goalChecks[goalKey(goal)];persist();renderAll();}});
